@@ -63,7 +63,7 @@ Key design decisions:
 ### Install
 
 ```bash
-git clone (https://github.com/o-bin/idhpp.git)
+git clone https://github.com/o-bin/idhpp.git
 cd idhpp
 npm install
 ```
