@@ -10,6 +10,7 @@
     "check-lines": "node scripts/check-lines.js"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "fonteditor-core": "^2.6.1",
     "jszip": "^3.10.1"
   },

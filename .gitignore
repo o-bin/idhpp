@@ -31,3 +31,11 @@ coverage/
 
 # Vite cache
 .vite/
+
+# Firebase
+firebase/
+.firebaserc
+firebase.json
+
+# fonteditor
+fonteditor/

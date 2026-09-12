@@ -58,6 +58,9 @@ export default Object.freeze({
   label_preview_size: 'Tamaño',
   label_preview_letter_spacing: 'Espaciado',
   label_export_format: 'Formato',
+  label_save_glyph_names: 'Preservar nombres de glifos (Post v2)',
+  label_optimize_contours: 'Optimizar trazados y límites',
+  label_export_zip: 'Paquete Web Font (ZIP)',
   
   dialog_export_title: 'Exportar Fuente',
   dialog_new_font_title: 'Crear Nueva Fuente',

@@ -50,11 +50,17 @@ export function sortGlyphsByUnicode() {
   if (!font || !font.glyf || font.glyf.length <= 1) return false;
 
   historyStore.pushState();
+
+  const notdefIndex = font.glyf.findIndex(g => g.name === '.notdef');
+  const notdef = notdefIndex >= 0 ? font.glyf.splice(notdefIndex, 1)[0] : font.glyf.shift();
+
   font.glyf.sort((a, b) => {
-    const uA = (a.unicode && a.unicode.length > 0) ? a.unicode[0] : 0xFFFF;
-    const uB = (b.unicode && b.unicode.length > 0) ? b.unicode[0] : 0xFFFF;
+    const uA = (a.unicode && a.unicode.length > 0) ? a.unicode[0] : 0x10FFFF;
+    const uB = (b.unicode && b.unicode.length > 0) ? b.unicode[0] : 0x10FFFF;
     return uA - uB;
   });
+
+  font.glyf.unshift(notdef);
 
   fontStore.setSelectedGlyphIndex(0);
   fontStore.setFont(font);

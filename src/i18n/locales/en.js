@@ -58,6 +58,9 @@ export default Object.freeze({
   label_preview_size: 'Font Size',
   label_preview_letter_spacing: 'Letter Spacing',
   label_export_format: 'Format',
+  label_save_glyph_names: 'Preserve glyph names (Post v2)',
+  label_optimize_contours: 'Optimize outlines & bounds',
+  label_export_zip: 'ZIP Web Font Package',
   
   dialog_export_title: 'Export Font',
   dialog_new_font_title: 'Create New Font',

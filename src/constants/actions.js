@@ -29,5 +29,6 @@ export const EXPORT_FORMATS = Object.freeze({
   WOFF2: 'woff2',
   SVG: 'svg',
   EOT: 'eot',
-  JSON: 'json'
+  JSON: 'json',
+  ZIP: 'zip'
 });

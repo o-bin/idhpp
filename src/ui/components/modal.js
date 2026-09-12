@@ -45,11 +45,22 @@ export class ModalManager {
           <label class="form-label">${t('label_export_format')}</label>
           <select class="form-input" id="export-format-select">
             <option value="${EXPORT_FORMATS.TTF}">TTF (TrueType Font)</option>
+            <option value="${EXPORT_FORMATS.ZIP}">${t('label_export_zip')}</option>
             <option value="${EXPORT_FORMATS.WOFF}">WOFF (Web Open Font)</option>
             <option value="${EXPORT_FORMATS.WOFF2}">WOFF2 (Compressed)</option>
             <option value="${EXPORT_FORMATS.SVG}">SVG (Scalable Vector)</option>
             <option value="${EXPORT_FORMATS.JSON}">JSON (Font Project)</option>
           </select>
+        </div>
+        <div class="form-group" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+            <input type="checkbox" id="export-opt-names" checked>
+            ${t('label_save_glyph_names')}
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+            <input type="checkbox" id="export-opt-optimize" checked>
+            ${t('label_optimize_contours')}
+          </label>
         </div>
       </div>
       <div class="modal-actions">
@@ -64,9 +75,10 @@ export class ModalManager {
     dialog.querySelector('#modal-cancel')?.addEventListener('click', () => this.close());
     dialog.querySelector('#modal-download')?.addEventListener('click', () => {
       const format = dialog.querySelector('#export-format-select')?.value;
-      exportFont(format);
+      const saveWithGlyfName = dialog.querySelector('#export-opt-names')?.checked ?? true;
+      const optimizeContours = dialog.querySelector('#export-opt-optimize')?.checked ?? true;
+      exportFont(format, { saveWithGlyfName, optimizeContours });
       this.close();
-      eventBus.emit('toast:show', t('msg_font_exported'));
     });
   }
 
