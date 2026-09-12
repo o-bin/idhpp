@@ -55,7 +55,7 @@ Key design decisions:
 
 ## Getting Started
 
-## Do you want to try now?
+# Do you want to try now?
 
 [Visit our official website](https://idhppdev.web.app/)
 
