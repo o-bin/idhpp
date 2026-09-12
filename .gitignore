@@ -33,9 +33,10 @@ coverage/
 .vite/
 
 # Firebase
-firebase/
+.firebase/
 .firebaserc
 firebase.json
+
 
 # fonteditor
 fonteditor/
