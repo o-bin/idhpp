@@ -1,4 +1,4 @@
-# idhpp 1.2.0
+# idhpp 1.3.0 improvements
 
 A lightweight, mobile-first vector font editor built for smartphones in portrait orientation. Designed as a specialized tool — not a toy — with a flat, utilitarian UI and a fully modular codebase.
 
