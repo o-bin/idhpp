@@ -5,6 +5,7 @@ import { fontStore } from '../../state/fontStore.js';
 import { historyStore } from '../../state/historyStore.js';
 import { clipboardManager } from '../../core/clipboardManager.js';
 import { deleteActiveSelection } from '../../core/selectionDeletion.js';
+import { reverseContourWinding } from '../../core/pathTransform.js';
 import { eventBus } from '../../state/eventBus.js';
 import { t } from '../../i18n/index.js';
 
@@ -31,8 +32,17 @@ export class ToolDock {
         <button class="tool-btn" data-tool="${EDITOR_TOOLS.HANDLE}" title="${t('tool_handle')}">
           ${ICONS.TOOL_HANDLE}
         </button>
-        <button class="tool-btn" data-tool="${EDITOR_TOOLS.SHAPE}" title="${t('tool_shape')}">
+        <button class="tool-btn" data-tool="${EDITOR_TOOLS.SHAPE}" title="${t('tool_shape')} (Rectangle)">
           ${ICONS.TOOL_SHAPE}
+        </button>
+        <button class="tool-btn" data-tool="${EDITOR_TOOLS.CIRCLE}" title="Circle Shape">
+          ${ICONS.TOOL_CIRCLE}
+        </button>
+        <button class="tool-btn" data-tool="${EDITOR_TOOLS.RING}" title="Ring Shape (Anillo)">
+          ${ICONS.TOOL_RING}
+        </button>
+        <button class="tool-btn" id="btn-toggle-winding" title="Invertir dirección de devanado (quitar efecto de transparencia)">
+          ${ICONS.SPARKLE}
         </button>
         <div class="tool-separator"></div>
         <button class="tool-btn" id="btn-delete-selection" title="Delete Selected Points / Contours" style="color: var(--danger);">
@@ -82,25 +92,30 @@ export class ToolDock {
       deleteActiveSelection();
     });
 
+    this.el.querySelector('#btn-toggle-winding')?.addEventListener('click', () => {
+      const glyph = fontStore.getSelectedGlyph();
+      if (!glyph || !glyph.contours || glyph.contours.length === 0) return;
+      const targetIndices = editorStore.getSelectedContourIndices(glyph);
+      if (targetIndices.length === 0) return;
+
+      historyStore.pushState();
+      glyph.contours = reverseContourWinding(glyph.contours, targetIndices);
+      fontStore.updateGlyph(fontStore.selectedGlyphIndex, glyph);
+      eventBus.emit('selection:changed');
+    });
+
     this.el.querySelector('#btn-copy-contour')?.addEventListener('click', () => {
-      if (clipboardManager.copySelection()) {
-        eventBus.emit('toast:show', 'Contours copied to clipboard.');
-      }
+      clipboardManager.copySelection();
     });
 
     this.el.querySelector('#btn-paste-contour')?.addEventListener('click', () => {
-      if (clipboardManager.paste()) {
-        eventBus.emit('toast:show', 'Contours pasted.');
-      } else {
-        eventBus.emit('toast:show', 'Clipboard is empty.');
-      }
+      clipboardManager.paste();
     });
 
     this.el.querySelector('#btn-lock-margins')?.addEventListener('click', () => {
       editorStore.toggleLockMetrics();
       this.render();
       this.bindEvents();
-      eventBus.emit('toast:show', editorStore.lockMetrics ? 'Margins locked.' : 'Margins unlocked.');
     });
 
     this.el.querySelector('#btn-save-glyph')?.addEventListener('click', () => {
@@ -108,7 +123,6 @@ export class ToolDock {
       if (glyph) {
         historyStore.pushState();
         fontStore.updateGlyph(fontStore.selectedGlyphIndex, glyph);
-        eventBus.emit('toast:show', `Glyph '${glyph.name || 'glyph'}' saved.`);
       }
     });
 

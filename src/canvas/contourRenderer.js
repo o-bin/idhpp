@@ -1,5 +1,6 @@
 import { THEME_COLORS } from '../constants/theme.js';
 import { CANVAS_CONFIG } from '../constants/editor.js';
+import { editorStore } from '../state/editorStore.js';
 
 export function drawPath(ctx, contour) {
   if (!contour || contour.length === 0) return;
@@ -61,11 +62,15 @@ export function renderContours(ctx, viewport, contours, selectedContourIndex = -
   ctx.fill();
   ctx.stroke();
 
-  if (selectedContourIndex >= 0 && selectedContourIndex < contours.length) {
+  // Highlight all actively selected contours
+  const selIndices = editorStore.getSelectedContourIndices({ contours });
+  if (selIndices.length > 0) {
     ctx.strokeStyle = THEME_COLORS.NODE_SELECTED;
     ctx.lineWidth = (CANVAS_CONFIG.CONTOUR_LINE_WIDTH_PX + 1.5) / zoom;
     ctx.beginPath();
-    drawPath(ctx, contours[selectedContourIndex]);
+    selIndices.forEach(idx => {
+      if (contours[idx]) drawPath(ctx, contours[idx]);
+    });
     ctx.stroke();
   }
 

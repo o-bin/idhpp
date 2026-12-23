@@ -4,6 +4,8 @@ export const EDITOR_TOOLS = Object.freeze({
   PEN: 'pen',
   HANDLE: 'handle',
   SHAPE: 'shape',
+  CIRCLE: 'circle',
+  RING: 'ring',
   TRANSFORM: 'transform',
   PAN: 'pan'
 });
@@ -30,5 +32,6 @@ export const NODE_TYPES = Object.freeze({
 
 export const SHAPE_TYPES = Object.freeze({
   RECTANGLE: 'rect',
-  CIRCLE: 'circle'
+  CIRCLE: 'circle',
+  RING: 'ring'
 });

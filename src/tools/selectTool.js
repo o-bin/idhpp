@@ -1,10 +1,12 @@
 import { ToolBase } from './toolBase.js';
 import { hitTestNodes, hitTestContour } from '../touch/touchHitTest.js';
+import { hitTestBoundingBoxHandles } from '../touch/scaleHitTest.js';
+import { ScaleHandler } from './scaleHandler.js';
 import { fontStore } from '../state/fontStore.js';
 import { editorStore } from '../state/editorStore.js';
 import { historyStore } from '../state/historyStore.js';
 import { Sorption } from '../math/sorption.js';
-import { computeGlyphBBox, computeContourBBox } from '../math/bbox.js';
+import { computeGlyphBBox, computeContourBBox, computeSubsetBBox } from '../math/bbox.js';
 import { eventBus } from '../state/eventBus.js';
 
 export class SelectTool extends ToolBase {
@@ -17,102 +19,152 @@ export class SelectTool extends ToolBase {
     this.initialContours = null;
     this.hasMoved = false;
     this.sorption = new Sorption({ delta: 12 });
+    this.scaleHandler = new ScaleHandler();
   }
 
   onPointerDown(screenPt, event) {
     const glyph = fontStore.getSelectedGlyph();
     const font = fontStore.getFont();
     if (!glyph || !font) return;
-
     this.startFontPt = this.viewport.screenToFont(screenPt);
 
+    // 1. Advance width hit test
     if (!editorStore.lockMetrics) {
-      const adv = glyph.advanceWidth || 512;
-      const advScreenX = this.viewport.fontToScreen({ x: adv, y: 0 }).x;
-      if (Math.abs(screenPt.x - advScreenX) < 20) {
-        this.initDrag({ type: 'advance_width' }, font, glyph);
-        return;
+      const advX = this.viewport.fontToScreen({ x: glyph.advanceWidth || 512, y: 0 }).x;
+      if (Math.abs(screenPt.x - advX) < 16) {
+        return this.initDrag({ type: 'advance_width' }, font, glyph);
       }
     }
 
     if (glyph.contours && glyph.contours.length > 0) {
-      if (editorStore.selectedContourIndex === -2) {
-        const box = computeGlyphBBox(glyph.contours);
-        const fPt = this.startFontPt;
-        const pad = 24 / this.viewport.zoom;
-        const inBBox = fPt.x >= box.xMin - pad && fPt.x <= box.xMax + pad && fPt.y >= box.yMin - pad && fPt.y <= box.yMax + pad;
-        if (inBBox || hitTestContour(screenPt, this.viewport, glyph.contours) >= 0) {
-          this.initDrag({ type: 'whole_glyph' }, font, glyph, -2);
-          return;
+      const selectedIndices = editorStore.getSelectedContourIndices(glyph);
+
+      // 2. Node hit test first (prioritizing selected contours if active)
+      const hitNode = hitTestNodes(screenPt, this.viewport, glyph.contours, 9, selectedIndices.length > 0 ? selectedIndices : null);
+      if (hitNode) {
+        editorStore.setSelection(hitNode.contourIndex, hitNode.pointIndex);
+        return this.initDrag({ type: 'node', ...hitNode }, font, glyph, hitNode.contourIndex, hitNode.pointIndex);
+      }
+
+      // 3. Bounding box resize handles hit test (only if no point is being manipulated)
+      if (editorStore.selectedPointIndex < 0 && selectedIndices.length > 0) {
+        let box = null;
+        if (editorStore.selectedContourIndex === -2 || selectedIndices.length === glyph.contours.length) {
+          box = computeGlyphBBox(glyph.contours);
+        } else if (selectedIndices.length > 1) {
+          box = computeSubsetBBox(glyph.contours, selectedIndices);
+        } else if (selectedIndices.length === 1 && glyph.contours[selectedIndices[0]]) {
+          box = computeContourBBox(glyph.contours[selectedIndices[0]]);
+        }
+
+        if (box) {
+          const hHit = hitTestBoundingBoxHandles(screenPt, this.viewport, box, 12);
+          if (hHit) {
+            historyStore.pushState();
+            this.isDragging = true;
+            this.dragTarget = { type: 'scale_handle', handle: hHit };
+            this.scaleHandler.init(hHit, box, glyph.contours, selectedIndices);
+            return;
+          }
         }
       }
 
-      const hit = hitTestNodes(screenPt, this.viewport, glyph.contours);
-      if (hit) {
-        editorStore.setSelection(hit.contourIndex, hit.pointIndex);
-        this.initDrag({ type: 'node', ...hit }, font, glyph, hit.contourIndex, hit.pointIndex);
+      // 4. Contour hit test (interior or stroke with tight tolerance)
+      const hitContourIdx = hitTestContour(screenPt, this.viewport, glyph.contours, 8);
+      const isShift = Boolean(event?.shiftKey);
+
+      // Shift+Click multi-selection toggle
+      if (hitContourIdx >= 0 && isShift) {
+        editorStore.toggleContourSelection(hitContourIdx);
         return;
       }
 
-      const cIdx = hitTestContour(screenPt, this.viewport, glyph.contours);
-      if (cIdx >= 0) {
-        editorStore.setSelection(cIdx, -1);
-        this.initDrag({ type: 'contour', contourIndex: cIdx }, font, glyph, cIdx);
-        return;
+      // Clicking an already selected contour: drag whole selected group
+      if (hitContourIdx >= 0 && selectedIndices.includes(hitContourIdx) && !isShift) {
+        editorStore.selectedPointIndex = -1;
+        return this.initDrag({ type: 'contour_group', indices: selectedIndices }, font, glyph);
+      }
+
+      // Selecting an unselected contour
+      if (hitContourIdx >= 0) {
+        editorStore.setSelection(hitContourIdx, -1);
+        return this.initDrag({ type: 'contour_group', indices: [hitContourIdx] }, font, glyph);
       }
     }
 
+    // 7. Clicked empty canvas
     editorStore.clearSelection();
     this.isDragging = false;
     this.dragTarget = null;
   }
 
-  initDrag(target, font, glyph, cIdx = -1, pIdx = -1) {
+  initDrag(target, font, glyph) {
     this.isDragging = true;
     this.dragTarget = target;
     this.hasMoved = false;
     this.initialContours = glyph.contours ? JSON.parse(JSON.stringify(glyph.contours)) : null;
-    this.initialBox = target.type === 'whole_glyph' ? computeGlyphBBox(glyph.contours) : target.type === 'contour' && glyph.contours?.[cIdx] ? computeContourBBox(glyph.contours[cIdx]) : null;
-    this.sorption.setSnapTargets(font.metrics, glyph, cIdx, pIdx);
+
+    if (target.type === 'contour_group') {
+      const indices = target.indices || [];
+      if (indices.length > 1) {
+        this.initialBox = computeSubsetBBox(glyph.contours, indices);
+      } else if (indices.length === 1 && glyph.contours[indices[0]]) {
+        this.initialBox = computeContourBBox(glyph.contours[indices[0]]);
+      } else {
+        this.initialBox = computeGlyphBBox(glyph.contours);
+      }
+      this.sorption.setSnapTargets(font.metrics, glyph, indices[0] ?? -1, -1);
+    } else if (target.type === 'node') {
+      this.initialBox = null;
+      this.sorption.setSnapTargets(font.metrics, glyph, target.contourIndex, target.pointIndex);
+    }
   }
 
   onPointerMove(screenPt, event) {
     if (!this.isDragging || !this.dragTarget) return;
     const glyph = fontStore.getSelectedGlyph();
-    if (!glyph || !this.initialContours) return;
+    if (!glyph) return;
+    const curFontPt = this.viewport.screenToFont(screenPt);
 
-    const currentFontPt = this.viewport.screenToFont(screenPt);
-    const unconstrainedDx = currentFontPt.x - this.startFontPt.x;
-    const unconstrainedDy = currentFontPt.y - this.startFontPt.y;
+    if (this.dragTarget.type === 'scale_handle') {
+      const scaled = this.scaleHandler.computeScaledContours(curFontPt);
+      if (scaled) {
+        glyph.contours = scaled;
+        fontStore.updateGlyph(fontStore.selectedGlyphIndex, glyph);
+      }
+      return;
+    }
 
-    if (!this.hasMoved && (Math.abs(unconstrainedDx) > 1 || Math.abs(unconstrainedDy) > 1)) {
+    if (!this.initialContours) return;
+    const dx = curFontPt.x - this.startFontPt.x;
+    const dy = curFontPt.y - this.startFontPt.y;
+    if (!this.hasMoved && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
       historyStore.pushState();
       this.hasMoved = true;
     }
 
-    const snapTol = 14 / this.viewport.zoom;
+    const snapTol = 12 / this.viewport.zoom;
 
-    if (this.dragTarget.type === 'whole_glyph') {
-      const snapRes = this.sorption.snapGroup(this.initialBox, unconstrainedDx, unconstrainedDy, snapTol);
-      glyph.contours = this.initialContours.map(c => c.map(pt => ({
-        ...pt,
-        x: Math.round(pt.x + snapRes.dx),
-        y: Math.round(pt.y + snapRes.dy)
-      })));
-      eventBus.emit('editor:snap_guide', snapRes);
-      fontStore.updateGlyph(fontStore.selectedGlyphIndex, glyph);
-    } else if (this.dragTarget.type === 'contour') {
-      const snapRes = this.sorption.snapGroup(this.initialBox, unconstrainedDx, unconstrainedDy, snapTol);
-      const cIdx = this.dragTarget.contourIndex;
-      glyph.contours = this.initialContours.map((c, idx) => idx === cIdx ? c.map(pt => ({
-        ...pt,
-        x: Math.round(pt.x + snapRes.dx),
-        y: Math.round(pt.y + snapRes.dy)
-      })) : c);
+    if (this.dragTarget.type === 'contour_group') {
+      const snapRes = this.sorption.snapGroup(this.initialBox, dx, dy, snapTol);
+      const targetIndices = this.dragTarget.indices || [];
+      const isAll = targetIndices.length === 0 || editorStore.selectedContourIndex === -2;
+
+      glyph.contours = this.initialContours.map((c, idx) => {
+        if (isAll || targetIndices.includes(idx)) {
+          return c.map(pt => ({
+            ...pt,
+            x: Math.round(pt.x + snapRes.dx),
+            y: Math.round(pt.y + snapRes.dy)
+          }));
+        }
+        return c;
+      });
+
       eventBus.emit('editor:snap_guide', snapRes);
       fontStore.updateGlyph(fontStore.selectedGlyphIndex, glyph);
     } else if (this.dragTarget.type === 'node') {
-      const snapped = this.sorption.snap(currentFontPt, snapTol);
+      const snapped = this.sorption.snap(curFontPt, snapTol);
       const { contourIndex, pointIndex } = this.dragTarget;
       if (glyph.contours?.[contourIndex]?.[pointIndex]) {
         glyph.contours[contourIndex][pointIndex].x = Math.round(snapped.x);
@@ -123,7 +175,7 @@ export class SelectTool extends ToolBase {
     }
   }
 
-  onPointerUp(screenPt, event) {
+  onPointerUp() {
     this.isDragging = false;
     this.dragTarget = null;
     this.initialContours = null;

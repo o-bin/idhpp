@@ -58,7 +58,16 @@ export function computeGlyphBBox(contours) {
   };
 }
 
+export function computeSubsetBBox(contours, indices) {
+  if (!contours || !indices || indices.length === 0) {
+    return { xMin: 0, yMin: 0, xMax: 0, yMax: 0, width: 0, height: 0 };
+  }
+  const subset = indices.map(i => contours[i]).filter(Boolean);
+  return computeGlyphBBox(subset);
+}
+
 export default {
   computeContourBBox,
-  computeGlyphBBox
+  computeGlyphBBox,
+  computeSubsetBBox
 };

@@ -1,18 +1,24 @@
-import { computeGlyphBBox, computeContourBBox } from '../math/bbox.js';
+import { computeGlyphBBox, computeContourBBox, computeSubsetBBox } from '../math/bbox.js';
+import { getBoundingBoxHandles } from '../touch/scaleHitTest.js';
 import { editorStore } from '../state/editorStore.js';
 
 export function renderBoundingBox(ctx, viewport, contours, selectedContourIndex) {
   if (!contours || contours.length === 0) return null;
-  // If editing an individual node, do not draw contour bounding box to avoid visual clutter
   if (editorStore.selectedPointIndex >= 0) return null;
-  if (selectedContourIndex < -2 || selectedContourIndex >= contours.length || selectedContourIndex === -1) return null;
 
   let box = null;
-  if (selectedContourIndex === -2) {
+  const indices = editorStore.getSelectedContourIndices({ contours });
+
+  if (editorStore.selectedContourIndex === -2 || (indices.length === contours.length && contours.length > 0)) {
     box = computeGlyphBBox(contours);
+  } else if (indices.length > 1) {
+    box = computeSubsetBBox(contours, indices);
+  } else if (indices.length === 1 && contours[indices[0]]) {
+    box = computeContourBBox(contours[indices[0]]);
   } else if (selectedContourIndex >= 0 && contours[selectedContourIndex]) {
     box = computeContourBBox(contours[selectedContourIndex]);
   }
+
   if (!box || box.width === 0 || box.height === 0) return null;
 
   const minScreen = viewport.fontToScreen({ x: box.xMin, y: box.yMax });
@@ -33,20 +39,10 @@ export function renderBoundingBox(ctx, viewport, contours, selectedContourIndex)
   ctx.strokeStyle = '#2563eb';
   ctx.lineWidth = 1.5;
 
-  const handles = [
-    { x: x, y: y },
-    { x: x + w / 2, y: y },
-    { x: x + w, y: y },
-    { x: x + w, y: y + h / 2 },
-    { x: x + w, y: y + h },
-    { x: x + w / 2, y: y + h },
-    { x: x, y: y + h },
-    { x: x, y: y + h / 2 }
-  ];
-
+  const handles = getBoundingBoxHandles(box, viewport);
   handles.forEach(hnd => {
     ctx.beginPath();
-    ctx.rect(hnd.x - 3, hnd.y - 3, 6, 6);
+    ctx.rect(hnd.x - 3.5, hnd.y - 3.5, 7, 7);
     ctx.fill();
     ctx.stroke();
   });

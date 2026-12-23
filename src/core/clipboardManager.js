@@ -1,7 +1,6 @@
 import { fontStore } from '../state/fontStore.js';
 import { editorStore } from '../state/editorStore.js';
 import { historyStore } from '../state/historyStore.js';
-import { eventBus } from '../state/eventBus.js';
 
 class ClipboardManager {
   constructor() {
@@ -10,11 +9,11 @@ class ClipboardManager {
 
   copySelection() {
     const glyph = fontStore.getSelectedGlyph();
-    if (!glyph || !glyph.contours) return false;
+    if (!glyph || !glyph.contours || glyph.contours.length === 0) return false;
 
-    const cIdx = editorStore.selectedContourIndex;
-    if (cIdx >= 0 && glyph.contours[cIdx]) {
-      this.copiedContours = [JSON.parse(JSON.stringify(glyph.contours[cIdx]))];
+    const indices = editorStore.getSelectedContourIndices(glyph);
+    if (indices.length > 0) {
+      this.copiedContours = indices.map(idx => JSON.parse(JSON.stringify(glyph.contours[idx]))).filter(Boolean);
     } else {
       this.copiedContours = JSON.parse(JSON.stringify(glyph.contours));
     }
@@ -33,7 +32,7 @@ class ClipboardManager {
     historyStore.pushState();
     if (!glyph.contours) glyph.contours = [];
 
-    // Paste with small offset (e.g. +30, +30)
+    const startIdx = glyph.contours.length;
     const pasted = this.copiedContours.map(contour => {
       return contour.map(pt => ({
         ...pt,
@@ -43,7 +42,18 @@ class ClipboardManager {
     });
 
     glyph.contours = glyph.contours.concat(pasted);
-    editorStore.setSelection(glyph.contours.length - 1, -1);
+
+    const pastedIndices = [];
+    for (let i = 0; i < pasted.length; i++) {
+      pastedIndices.push(startIdx + i);
+    }
+
+    if (pastedIndices.length === 1) {
+      editorStore.setSelection(pastedIndices[0], -1);
+    } else {
+      editorStore.setSelectedContours(pastedIndices);
+    }
+
     fontStore.updateGlyph(fontStore.selectedGlyphIndex, glyph);
     return true;
   }

@@ -11,32 +11,38 @@ export function evaluateMarqueeSelection(glyph, p0, p1) {
     yMax: Math.max(p0.y, p1.y)
   };
 
-  // Must drag a box of significant size (at least 30x30 font units)
-  if (Math.abs(box.xMax - box.xMin) < 30 || Math.abs(box.yMax - box.yMin) < 30) {
+  // Must drag a box of at least minimal size (10x10 font units)
+  if (Math.abs(box.xMax - box.xMin) < 10 || Math.abs(box.yMax - box.yMin) < 10) {
     return;
   }
 
-  // Strict containment only (matches fonteditor: isBoundingBoxCross === 3)
   const enclosedContours = [];
   glyph.contours.forEach((c, idx) => {
+    if (!c || c.length === 0) return;
     const cBox = computeContourBBox(c);
-    const isStrictlyEnclosed =
-      box.xMin <= cBox.xMin &&
-      box.xMax >= cBox.xMax &&
-      box.yMin <= cBox.yMin &&
-      box.yMax >= cBox.yMax;
 
-    if (isStrictlyEnclosed) {
+    // Contours that overlap with or are enclosed by the marquee box
+    const overlaps = !(
+      cBox.xMax < box.xMin ||
+      cBox.xMin > box.xMax ||
+      cBox.yMax < box.yMin ||
+      cBox.yMin > box.yMax
+    );
+
+    if (overlaps) {
       enclosedContours.push(idx);
     }
   });
 
-  if (enclosedContours.length === glyph.contours.length && glyph.contours.length > 1) {
-    editorStore.selectAll();
+  if (enclosedContours.length === 0) {
+    editorStore.clearSelection();
   } else if (enclosedContours.length === 1) {
     editorStore.setSelection(enclosedContours[0], -1);
-  } else if (enclosedContours.length > 1) {
+  } else if (enclosedContours.length === glyph.contours.length) {
     editorStore.selectAll();
+  } else {
+    // Select strictly the enclosed/intersecting contours only!
+    editorStore.setSelectedContours(enclosedContours);
   }
 }
 

@@ -11,6 +11,7 @@ import { clipboardManager } from '../../core/clipboardManager.js';
 import { deleteActiveSelection } from '../../core/selectionDeletion.js';
 import { eventBus } from '../../state/eventBus.js';
 import { formatUnicodeHex } from '../../core/glyphUtils.js';
+import { VIEW_IDS } from '../../constants/config.js';
 
 export class VectorEditorView {
   constructor(container) {
@@ -76,7 +77,16 @@ export class VectorEditorView {
     if (glyph && titleEl && statsEl) {
       const uStr = formatUnicodeHex(glyph.unicode);
       const isWhole = editorStore.selectedContourIndex === -2;
-      titleEl.textContent = `${glyph.name || 'unnamed'} (${uStr || 'no hex'})${isWhole ? ' [Whole Glyph]' : ''}`;
+      const selIndices = editorStore.getSelectedContourIndices(glyph);
+      let selLabel = '';
+      if (isWhole) {
+        selLabel = ' [Whole Glyph]';
+      } else if (selIndices.length > 1) {
+        selLabel = ` [${selIndices.length} Objects Selected]`;
+      } else if (selIndices.length === 1) {
+        selLabel = ` [Contour #${selIndices[0]}]`;
+      }
+      titleEl.textContent = `${glyph.name || 'unnamed'} (${uStr || 'no hex'})${selLabel}`;
       const cCount = glyph.contours ? glyph.contours.length : 0;
       const nCount = (glyph.contours || []).reduce((acc, c) => acc + c.length, 0);
       statsEl.textContent = `C: ${cCount} | N: ${nCount}`;
@@ -96,23 +106,28 @@ export class VectorEditorView {
     this.el.querySelector('.editor-floating-actions')?.addEventListener('pointerdown', e => e.stopPropagation());
 
     window.addEventListener('keydown', e => {
+      // Strictly ignore keyboard shortcuts if focus is inside any input element OR if user is not in the vector editor view
+      const activeEl = document.activeElement;
+      const tag = activeEl?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || activeEl?.isContentEditable) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
+      if (editorStore.currentView !== VIEW_IDS.EDITOR) return;
+
       const isCmd = e.ctrlKey || e.metaKey;
       if (isCmd && (e.key === 'a' || e.key === 'A')) {
         e.preventDefault();
         editorStore.selectAll();
-        eventBus.emit('toast:show', 'Whole glyph selected.');
       } else if (isCmd && (e.key === 'c' || e.key === 'C')) {
         e.preventDefault();
         clipboardManager.copySelection();
-        eventBus.emit('toast:show', 'Contours copied.');
       } else if (isCmd && (e.key === 'v' || e.key === 'V')) {
         e.preventDefault();
-        if (clipboardManager.paste()) eventBus.emit('toast:show', 'Contours pasted.');
+        clipboardManager.paste();
       } else if (isCmd && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
         fontStore.updateGlyph(fontStore.selectedGlyphIndex, fontStore.getSelectedGlyph());
-        eventBus.emit('toast:show', 'Glyph saved.');
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
         deleteActiveSelection();
       }
     });

@@ -68,49 +68,35 @@ export class PointToolbar {
       e.stopPropagation();
       const cIdx = editorStore.selectedContourIndex;
       const pIdx = editorStore.selectedPointIndex;
-      if (cIdx >= 0 && pIdx >= 0) {
-        deleteSelectedPoint(fontStore.selectedGlyphIndex, cIdx, pIdx);
-        eventBus.emit('toast:show', 'Point deleted.');
-      }
+      if (cIdx >= 0 && pIdx >= 0) deleteSelectedPoint(fontStore.selectedGlyphIndex, cIdx, pIdx);
     });
 
     this.el.querySelector('#btn-pt-add')?.addEventListener('click', e => {
       e.stopPropagation();
       const cIdx = editorStore.selectedContourIndex;
       const pIdx = editorStore.selectedPointIndex;
-      if (cIdx >= 0 && pIdx >= 0) {
-        insertPointAfter(fontStore.selectedGlyphIndex, cIdx, pIdx);
-        eventBus.emit('toast:show', 'Midpoint node added.');
-      }
+      if (cIdx >= 0 && pIdx >= 0) insertPointAfter(fontStore.selectedGlyphIndex, cIdx, pIdx);
     });
 
     this.el.querySelector('#btn-pt-curve')?.addEventListener('click', e => {
       e.stopPropagation();
       const cIdx = editorStore.selectedContourIndex;
       const pIdx = editorStore.selectedPointIndex;
-      if (cIdx >= 0 && pIdx >= 0) {
-        togglePointCurve(fontStore.selectedGlyphIndex, cIdx, pIdx);
-      }
+      if (cIdx >= 0 && pIdx >= 0) togglePointCurve(fontStore.selectedGlyphIndex, cIdx, pIdx);
     });
 
     this.el.querySelector('#btn-pt-mirror-x')?.addEventListener('click', e => {
       e.stopPropagation();
       const cIdx = editorStore.selectedContourIndex;
       const pIdx = editorStore.selectedPointIndex;
-      if (cIdx >= 0 && pIdx >= 0) {
-        mirrorPoint(fontStore.selectedGlyphIndex, cIdx, pIdx, 'x');
-        eventBus.emit('toast:show', 'Point mirrored horizontally.');
-      }
+      if (cIdx >= 0 && pIdx >= 0) mirrorPoint(fontStore.selectedGlyphIndex, cIdx, pIdx, 'x');
     });
 
     this.el.querySelector('#btn-pt-start')?.addEventListener('click', e => {
       e.stopPropagation();
       const cIdx = editorStore.selectedContourIndex;
       const pIdx = editorStore.selectedPointIndex;
-      if (cIdx >= 0 && pIdx >= 0) {
-        setPointAsStart(fontStore.selectedGlyphIndex, cIdx, pIdx);
-        eventBus.emit('toast:show', 'Set as contour start point.');
-      }
+      if (cIdx >= 0 && pIdx >= 0) setPointAsStart(fontStore.selectedGlyphIndex, cIdx, pIdx);
     });
 
     eventBus.on('selection:changed', () => this.updateState());
